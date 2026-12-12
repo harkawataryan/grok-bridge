@@ -25,12 +25,18 @@ and `GROK_CDP_PORT` to use a debug port other than 9333.
 
 | Tool | What it does |
 |---|---|
-| `grok_send` | Send a message (optionally to a named bot) and wait for the reply (default 120 s) |
-| `grok_read` | Read the last N messages; can wait until the bot is idle |
+| `grok_send` | Send a message (optionally to a named bot) and wait for the reply (default 120 s). `files`: absolute paths to attach. `output_file`: write the reply to disk instead of returning it |
+| `grok_read` | Read the last N messages (up to 200; scrolls back through history). `since_index` / `since_id` return only newer messages; `show_ids` shows `#index id=…`. Header shows working time, last output time, and pending approvals. `output_file` as above |
+| `grok_status` | JSON status: `working`, `working_for_seconds`, `last_bot_output_at`, `silent_for_seconds`, `pending_approval` |
+| `grok_wait` | Block until the bot is idle, shows an approval prompt, or has been silent for `silent_seconds` (likely stalled), or `timeout_seconds` passes. Returns `reason: idle / approval / silent / timeout` |
+| `grok_save_reply` | Write the latest reply's code blocks to `dest_dir` (named from `FILE: path` / filename lines before each block, else `block-NN.ext`) plus `reply.md` |
 | `grok_list_bots` | List bots, which one is open, and whether it's working |
 | `grok_select_bot` | Switch to another bot |
-
 | `grok_window` | Show the Grok Bot window (to watch or take over) or hide it again |
+
+**Stall detection** runs inside the Grok Bot window (an in-page tracker updated every second), so it
+keeps measuring between calls and across bridge restarts. It measures the bot that is open, and
+`tracked_since` says when measuring began. **Approvals** are reported, never clicked.
 
 If Grok Bot isn't running, or was started normally without the debug port, the bridge
 (re)starts it with the port. You stay signed in.
@@ -104,5 +110,9 @@ Two options:
   (`sand-prompt-field`, `sand-transcript-row`, …) can break it. The selectors are in `grok.mjs`.
 - While the debug port is open, any program on this PC can control the Grok Bot window.
   It is never reachable from the network.
-- There's no "stop the bot" tool: the app has no stop control I could verify.
+- There's no "stop the bot" tool. In Grok Bot 1.10 the chat has no stop button; the app's internal
+  `interruptAgentRun` call is only reachable over a private message channel the bridge doesn't speak.
+- No separate chats per bot: the app has one conversation per bot (its "new chat" is **Reset this
+  conversation**, which wipes the history). Run parallel jobs in separate bots and address them with `bot`.
+- Over the Cloudflare tunnel, requests are cut at ~100 s, so keep `wait_seconds` / `timeout_seconds` under 90 there.
 - `node test-client.mjs` runs a quick self-test, which sends one test message to the open bot.
